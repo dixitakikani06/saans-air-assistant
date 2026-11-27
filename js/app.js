@@ -2,6 +2,35 @@ import {
   searchPlaces, fetchAir, band, BANDS, windows, pmToAqi, hourLabel, airSummary,
   dailyDose, weeklyEmissions, localPlan, localAnswer, COMMUTE,
 } from "./engine.js";
+import { initScene } from "./scene.js";
+
+let scene3d = null;
+try { scene3d = initScene(document.getElementById("scene")); } catch (e) { console.warn("3D scene off:", e); }
+if (!scene3d) document.documentElement.classList.add("no-3d");
+
+const TILT = ".tilt, .cards li, .swaps li, .planet > div";
+/* Cards tilt toward the pointer (desktop only, off for reduced motion) */
+if (matchMedia("(hover: hover) and (pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  document.addEventListener("pointermove", (e) => {
+    const card = e.target.closest?.(TILT);
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    const k = Math.min(6, 1400 / Math.max(r.width, r.height)); // big panels tilt less
+    card.style.setProperty("--rx", `${(-y * k).toFixed(2)}deg`);
+    card.style.setProperty("--ry", `${(x * k).toFixed(2)}deg`);
+    card.classList.add("tilting");
+  });
+  document.addEventListener("pointerout", (e) => {
+    const card = e.target.closest?.(TILT);
+    if (card && !card.contains(e.relatedTarget)) {
+      card.classList.remove("tilting");
+      card.style.removeProperty("--rx");
+      card.style.removeProperty("--ry");
+    }
+  });
+}
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -126,6 +155,7 @@ function renderNow() {
   const a = state.air;
   const b = band(a.aqi);
   $("nowCard").dataset.band = b.key;
+  scene3d?.setAir(a.aqi, a.pm25);
   $("aqiNum").textContent = a.aqi;
   $("bandLabel").textContent = b.label;
   $("bandTone").textContent = b.tone;
@@ -169,7 +199,7 @@ function renderNow() {
 function renderChart() {
   const hours = state.air.hours.slice(0, 24);
   const svg = $("chart");
-  const W = 760, H = 190, padL = 34, padR = 10, padT = 22, padB = 26;
+  const W = 760, H = 190, padL = 34, padR = 10, padT = 30, padB = 26;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const max = Math.max(100, Math.ceil(Math.max(...hours.map((h) => h.pm25)) / 50) * 50);
   const y = (v) => padT + (H - padT - padB) * (1 - v / max);
@@ -192,12 +222,19 @@ function renderChart() {
     const x = padL + i * bw + 2;
     const hourAqi = pmToAqi(h.pm25);
     const color = css.getPropertyValue("--" + band(hourAqi).key).trim();
-    const r = mk("rect", { x, y: y(h.pm25), width: Math.max(2, bw - 4), height: Math.max(1, y(0) - y(h.pm25)), rx: 3, fill: color });
-    r.append(mk("title", {}, `${hourLabel(h.time)}: PM2.5 ${h.pm25} µg/m³ (hourly AQI ≈ ${hourAqi})`));
-    svg.append(r);
+    // 3D column: front face, lit top, shaded side
+    const w = Math.max(2, bw - 9), d = 6, top = y(h.pm25), base = y(0);
+    const g = mk("g", { class: "col3d" });
+    const front = mk("rect", { x, y: top, width: w, height: Math.max(1, base - top), fill: color });
+    const lid = mk("polygon", { points: `${x},${top} ${x + d},${top - d} ${x + w + d},${top - d} ${x + w},${top}`, fill: color });
+    lid.style.fill = `color-mix(in srgb, ${color} 62%, white)`;
+    const side = mk("polygon", { points: `${x + w},${top} ${x + w + d},${top - d} ${x + w + d},${base - d} ${x + w},${base}`, fill: color });
+    side.style.fill = `color-mix(in srgb, ${color} 62%, black)`;
+    g.append(front, side, lid, mk("title", {}, `${hourLabel(h.time)}: PM2.5 ${h.pm25} µg/m³ (hourly AQI ≈ ${hourAqi})`));
+    svg.append(g);
     if (i % 3 === 0) svg.append(mk("text", { x: x + bw / 2 - 2, y: H - 8, "text-anchor": "middle" }, hourLabel(h.time)));
-    if (h.time === best.time) svg.append(mk("text", { x: x + bw / 2 - 2, y: y(h.pm25) - 6, "text-anchor": "middle", class: "best-label" }, "best"));
-    if (h.time === worst.time) svg.append(mk("text", { x: x + bw / 2 - 2, y: y(h.pm25) - 6, "text-anchor": "middle", class: "worst-label" }, "worst"));
+    if (h.time === best.time) svg.append(mk("text", { x: x + bw / 2 - 2, y: y(h.pm25) - 12, "text-anchor": "middle", class: "best-label" }, "best"));
+    if (h.time === worst.time) svg.append(mk("text", { x: x + bw / 2 - 2, y: y(h.pm25) - 12, "text-anchor": "middle", class: "worst-label" }, "worst"));
   });
   svg.append(mk("text", { x: padL, y: 12 }, "PM2.5 µg/m³"));
   $("fcNote").textContent = `Cleanest daytime hour ${hourLabel(best.time)} (PM2.5 ${Math.round(best.pm25)}) · worst ${hourLabel(worst.time)} (PM2.5 ${Math.round(worst.pm25)}). Bar colour = hourly AQI band.`;

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <canvas id="scene" aria-hidden="true"></canvas>
   <header class="top">
     <div class="wrap top-row">
       <a class="brand" href="#" aria-label="Saans home">
@@ -31,7 +32,7 @@
   <main class="wrap">
     <!-- NOW -->
     <section class="now" aria-labelledby="placeName">
-      <div class="now-main" id="nowCard" data-band="moderate">
+      <div class="now-main tilt" id="nowCard" data-band="moderate">
         <p class="eyebrow">Air right now</p>
         <h1 id="placeName">Loading…</h1>
         <div class="aqi-row">
@@ -45,8 +46,9 @@
           </div>
         </div>
         <p class="cig" id="cigLine"></p>
+        <p class="scene-note">The 3D city behind this page is wrapped in today's real PM2.5 haze for this location.</p>
       </div>
-      <dl class="readings" id="readings"></dl>
+      <dl class="readings tilt" id="readings"></dl>
     </section>
 
     <section class="panel forecast" aria-labelledby="fcTitle">
@@ -151,13 +153,13 @@
           <p class="muted">Switch on what you will do today. Numbers update from live data.</p>
         </div>
         <div class="dose">
-          <div class="dose-col">
+          <div class="dose-col tilt">
             <span class="dose-label">Today, as usual</span>
             <span class="dose-val" id="doseBefore">--</span>
             <span class="dose-sub" id="cigBefore"></span>
           </div>
           <div class="dose-arrow" aria-hidden="true">→</div>
-          <div class="dose-col after">
+          <div class="dose-col after tilt">
             <span class="dose-label">With your choices</span>
             <span class="dose-val" id="doseAfter">--</span>
             <span class="dose-sub" id="cigAfter"></span>
@@ -250,6 +252,7 @@
     <p>Air data: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CAMS model forecasts; may differ from your nearest monitoring station). Guidance is general information, not medical advice.</p>
   </footer>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
