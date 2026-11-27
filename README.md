@@ -55,7 +55,7 @@ You can also import the GitHub repo at vercel.com/new and add the key under Sett
 |---|---|---|
 | `GEMINI_API_KEY` | Google Gemini | Free tier: create a key at aistudio.google.com/apikey. Used first if set. |
 | `ANTHROPIC_API_KEY` | Anthropic Claude | Paid, from console.anthropic.com. |
-| `GEMINI_MODEL` / `ANTHROPIC_MODEL` | optional | Override the model (defaults: `gemini-flash-latest`, `claude-opus-5-5`). |
+| `GEMINI_MODEL` / `ANTHROPIC_MODEL` | optional | Override the model (defaults: `gemini-3.5-flash-lite`, `claude-opus-5-5`). |
 
 With no key set, the app uses its built-in rule engine.
 

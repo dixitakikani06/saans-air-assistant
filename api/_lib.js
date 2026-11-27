@@ -3,8 +3,10 @@
 // If both are set, Gemini is used.
 import Anthropic from "@anthropic-ai/sdk";
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const CLAUDE_MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+// Stay well under Vercel's 60 s function limit; on timeout the page falls back to built-in advice.
+const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 25000;
 
 export function provider() {
   if (process.env.GEMINI_API_KEY) return "gemini";
@@ -22,25 +24,52 @@ export function askAI({ system, messages, maxTokens = 8000, json = false }) {
 }
 
 /* ---------- Google Gemini (REST, no SDK needed) ---------- */
-async function askGemini({ system, messages, maxTokens, json }) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
-  const r = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
-      generationConfig: {
-        maxOutputTokens: maxTokens,
-        temperature: 0.6,
-        ...(json ? { responseMimeType: "application/json" } : {}),
-      },
-    }),
-  });
+// Measured from Vercel (Nov 2026): gemini-3.5-flash-lite answers in ~0.5 s; gemini-flash-latest hung
+// for new free-tier keys and the 2.5 models are closed to new users.
+const GEMINI_BACKUP = "gemini-flash-lite-latest";
+
+async function askGemini(opts) {
+  try {
+    return await callGemini(GEMINI_MODEL, opts);
+  } catch (err) {
+    // Model retired or unavailable for this key: try the backup once (not on rate limits or timeouts).
+    if ([404, 400, 502].includes(err.status) && GEMINI_MODEL !== GEMINI_BACKUP && !err.timeout) {
+      return callGemini(GEMINI_BACKUP, opts);
+    }
+    throw err;
+  }
+}
+
+async function callGemini(model, { system, messages, maxTokens, json }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const t0 = Date.now();
+  let r;
+  try {
+    r = await fetch(url, {
+      method: "POST",
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+        generationConfig: {
+          maxOutputTokens: maxTokens,
+          temperature: 0.6,
+          ...(json ? { responseMimeType: "application/json" } : {}),
+        },
+      }),
+    });
+  } catch (e) {
+    const err = new Error(`Gemini ${model} timed out or failed: ${e?.name || e}`);
+    err.status = 504;
+    err.timeout = true;
+    throw err;
+  }
+  console.log(`[gemini] ${model} HTTP ${r.status} in ${Date.now() - t0} ms`);
   if (!r.ok) {
     const detail = await r.text().catch(() => "");
     const e = new Error(`Gemini API ${r.status}: ${detail.slice(0, 300)}`);
-    e.status = r.status === 429 ? 429 : 502;
+    e.status = r.status === 429 ? 429 : r.status === 404 ? 404 : 502;
     throw e;
   }
   const data = await r.json();
@@ -57,7 +86,7 @@ async function askGemini({ system, messages, maxTokens, json }) {
 /* ---------- Anthropic Claude ---------- */
 let client;
 function getClient() {
-  client ??= new Anthropic();
+  client ??= new Anthropic({ timeout: AI_TIMEOUT_MS, maxRetries: 1 });
   return client;
 }
 
