@@ -1,22 +1,69 @@
 // Shared helpers for the serverless API routes. Files starting with "_" are not routes on Vercel.
+// Works with either provider: GEMINI_API_KEY (Google, has a free tier) or ANTHROPIC_API_KEY (Claude).
+// If both are set, Gemini is used.
 import Anthropic from "@anthropic-ai/sdk";
 
-export const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+const CLAUDE_MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
 
-export function aiEnabled() {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+export function provider() {
+  if (process.env.GEMINI_API_KEY) return "gemini";
+  if (process.env.ANTHROPIC_API_KEY) return "claude";
+  return null;
+}
+export const aiEnabled = () => provider() !== null;
+export const modelName = () => ({ gemini: GEMINI_MODEL, claude: CLAUDE_MODEL })[provider()] ?? null;
+
+/** Sends a system prompt + chat messages to whichever AI is configured and returns the reply text. */
+export function askAI({ system, messages, maxTokens = 8000, json = false }) {
+  return provider() === "gemini"
+    ? askGemini({ system, messages, maxTokens, json })
+    : askClaude({ system, messages, maxTokens });
 }
 
+/* ---------- Google Gemini (REST, no SDK needed) ---------- */
+async function askGemini({ system, messages, maxTokens, json }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+      generationConfig: {
+        maxOutputTokens: maxTokens,
+        temperature: 0.6,
+        ...(json ? { responseMimeType: "application/json" } : {}),
+      },
+    }),
+  });
+  if (!r.ok) {
+    const detail = await r.text().catch(() => "");
+    const e = new Error(`Gemini API ${r.status}: ${detail.slice(0, 300)}`);
+    e.status = r.status === 429 ? 429 : 502;
+    throw e;
+  }
+  const data = await r.json();
+  const cand = data.candidates?.[0];
+  const text = (cand?.content?.parts || []).map((p) => p.text || "").join("").trim();
+  if (!text) {
+    const e = new Error(`Gemini returned no text (${cand?.finishReason || data.promptFeedback?.blockReason || "unknown"})`);
+    e.status = 422;
+    throw e;
+  }
+  return text;
+}
+
+/* ---------- Anthropic Claude ---------- */
 let client;
 function getClient() {
   client ??= new Anthropic();
   return client;
 }
 
-/** Calls Claude and returns the reply text. Throws on refusal or API error. */
-export async function askClaude({ system, messages, maxTokens = 8000 }) {
+async function askClaude({ system, messages, maxTokens }) {
   const base = {
-    model: MODEL,
+    model: CLAUDE_MODEL,
     max_tokens: maxTokens,
     output_config: { effort: "low" }, // advice, not deep research: keep answers fast
     system,

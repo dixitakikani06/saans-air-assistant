@@ -400,11 +400,13 @@ async function checkAi() {
     const r = await fetch("/api/health");
     const j = r.ok ? await r.json() : { ai: false };
     state.ai = Boolean(j.ai);
+    state.provider = j.provider;
   } catch {
     state.ai = false;
   }
+  const name = { gemini: "Google Gemini", claude: "Claude" }[state.provider] || "AI";
   s.className = "ai-status " + (state.ai ? "on" : "off");
-  s.textContent = state.ai ? "AI assistant connected" : "AI not connected: using built-in guidance";
+  s.textContent = state.ai ? `AI assistant connected (${name})` : "AI not connected: using built-in guidance";
 }
 
 let saved = null;

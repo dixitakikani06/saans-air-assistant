@@ -1,5 +1,5 @@
 // POST /api/chat  -> follow-up questions answered with the live air context
-import { aiEnabled, askClaude, clip, readBody, sendError, SYSTEM_BASE } from "./_lib.js";
+import { aiEnabled, askAI, clip, readBody, sendError, SYSTEM_BASE } from "./_lib.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Use POST" });
@@ -25,7 +25,7 @@ Household: ${clip(body.profile, 1500)}
 Answer in ${clip(body.language || "English", 40)}. Keep answers under 150 words unless asked for detail. Use short paragraphs or a short list.`;
 
   try {
-    const reply = await askClaude({ system, messages, maxTokens: 3000 });
+    const reply = await askAI({ system, messages, maxTokens: 3000 });
     res.status(200).json({ reply });
   } catch (err) {
     sendError(res, err);

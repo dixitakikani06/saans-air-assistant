@@ -1,5 +1,5 @@
 // POST /api/plan  -> personalised daily plan as JSON
-import { aiEnabled, askClaude, extractJson, clip, readBody, sendError, SYSTEM_BASE } from "./_lib.js";
+import { aiEnabled, askAI, extractJson, clip, readBody, sendError, SYSTEM_BASE } from "./_lib.js";
 
 const FORMAT = `Reply with ONLY a JSON object (no prose before or after) in this exact shape:
 {
@@ -28,10 +28,11 @@ Write today's plan in ${language}. Keep JSON keys in English.
 ${FORMAT}`;
 
   try {
-    const text = await askClaude({
+    const text = await askAI({
       system: SYSTEM_BASE,
       messages: [{ role: "user", content: prompt }],
       maxTokens: 6000,
+      json: true,
     });
     const plan = extractJson(text);
     res.status(200).json({ plan, source: "ai" });
