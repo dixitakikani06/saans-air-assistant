@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Saans Air Assistant</title>
+  <meta name="description" content="Live smog data, a personalised low-exposure routine, indoor air hacks and the measured impact of your choices.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%232a5bd7'/%3E%3Cpath d='M8 13h11a3 3 0 1 0-3-3M8 19h14a3 3 0 1 1-3 3' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="#" aria-label="Saans home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"/><path d="M8 13h11a3 3 0 1 0-3-3M8 19h14a3 3 0 1 1-3 3"/></svg>
+        <span>Saans</span>
+      </a>
+      <form class="search" id="searchForm" autocomplete="off" role="search">
+        <label class="sr" for="placeInput">City or area</label>
+        <input id="placeInput" type="search" placeholder="Search a city, e.g. Lahore, Kolkata, Ghaziabad" required>
+        <button type="submit" class="btn">Search</button>
+        <button type="button" class="btn ghost" id="locateBtn" title="Use my location">Near me</button>
+        <ul id="placeResults" class="results" hidden></ul>
+      </form>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- NOW -->
+    <section class="now" aria-labelledby="placeName">
+      <div class="now-main" id="nowCard" data-band="moderate">
+        <p class="eyebrow">Air right now</p>
+        <h1 id="placeName">Loading…</h1>
+        <div class="aqi-row">
+          <div class="aqi">
+            <span class="aqi-num" id="aqiNum">--</span>
+            <span class="aqi-unit">US AQI</span>
+          </div>
+          <div class="aqi-text">
+            <p class="band-label" id="bandLabel">Fetching live data</p>
+            <p class="band-tone" id="bandTone"></p>
+          </div>
+        </div>
+        <p class="cig" id="cigLine"></p>
+      </div>
+      <dl class="readings" id="readings"></dl>
+    </section>
+
+    <section class="panel forecast" aria-labelledby="fcTitle">
+      <div class="panel-head">
+        <h2 id="fcTitle">Next 24 hours</h2>
+        <p class="muted" id="fcNote"></p>
+      </div>
+      <div class="chart-scroll"><svg id="chart" role="img" aria-label="Hourly AQI forecast"></svg></div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <div class="grid">
+      <!-- PROFILE -->
+      <section class="panel profile" aria-labelledby="profTitle">
+        <div class="panel-head">
+          <h2 id="profTitle">Your household</h2>
+          <p class="muted">Saans tailors the plan to who lives with you and how you live.</p>
+        </div>
+        <form id="profileForm">
+          <fieldset>
+            <legend>Who lives with you</legend>
+            <div class="chips">
+              <label class="chip"><input type="checkbox" id="p-children" name="children" checked><span>Children</span></label>
+              <label class="chip"><input type="checkbox" id="p-elderly" name="elderly"><span>Elderly</span></label>
+              <label class="chip"><input type="checkbox" id="p-asthma" name="asthma" checked><span>Asthma / COPD</span></label>
+              <label class="chip"><input type="checkbox" id="p-heart" name="heart"><span>Heart condition</span></label>
+              <label class="chip"><input type="checkbox" id="p-pregnant" name="pregnant"><span>Pregnancy</span></label>
+              <label class="chip"><input type="checkbox" id="p-outdoorWorker" name="outdoorWorker"><span>Outdoor worker</span></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="row3">
+            <legend>Daily commute</legend>
+            <label>Mode
+              <select id="p-commute" name="commute">
+                <option value="car">Car</option>
+                <option value="twowheeler">Two-wheeler</option>
+                <option value="auto">Auto / CNG</option>
+                <option value="bus">Bus</option>
+                <option value="metro">Metro / train</option>
+                <option value="walk">Walk / cycle</option>
+                <option value="home">Work from home</option>
+              </select>
+            </label>
+            <label>One way (km)
+              <input id="p-km" name="km" type="number" min="0" max="100" value="12">
+            </label>
+            <label>Days a week
+              <input id="p-days" name="days" type="number" min="0" max="7" value="5">
+            </label>
+          </fieldset>
+
+          <fieldset class="row3">
+            <legend>Home</legend>
+            <label>Cooking fuel
+              <select id="p-fuel" name="fuel">
+                <option value="lpg">LPG / piped gas</option>
+                <option value="induction">Induction / electric</option>
+                <option value="biomass">Wood, coal, dung or kerosene</option>
+              </select>
+            </label>
+            <label>Budget for fixes
+              <select id="p-budget" name="budget">
+                <option value="low">Under Rs 2,000</option>
+                <option value="mid" selected>Rs 2,000-10,000</option>
+                <option value="high">Over Rs 10,000</option>
+              </select>
+            </label>
+            <label>Plan language
+              <select id="p-language" name="language">
+                <option>English</option>
+                <option>Hindi</option>
+                <option>Urdu</option>
+                <option>Bengali</option>
+                <option>Punjabi</option>
+                <option>Marathi</option>
+                <option>Tamil</option>
+              </select>
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Habits</legend>
+            <div class="chips">
+              <label class="chip"><input type="checkbox" id="p-exercise" name="exercise" checked><span>Exercise outdoors</span></label>
+              <label class="chip"><input type="checkbox" id="p-purifier" name="purifier"><span>Have an air purifier</span></label>
+              <label class="chip"><input type="checkbox" id="p-burning" name="burning"><span>Burn coal, wood or waste for warmth</span></label>
+              <label class="chip"><input type="checkbox" id="p-incense" name="incense" checked><span>Incense / mosquito coils</span></label>
+              <label class="chip"><input type="checkbox" id="p-smoker" name="smoker"><span>Smoker at home</span></label>
+            </div>
+          </fieldset>
+
+          <button class="btn primary big" id="planBtn" type="submit">Make today's plan</button>
+          <p class="ai-status" id="aiStatus"></p>
+        </form>
+      </section>
+
+      <!-- IMPACT -->
+      <section class="panel impact" aria-labelledby="impTitle">
+        <div class="panel-head">
+          <h2 id="impTitle">Impact of your choices</h2>
+          <p class="muted">Switch on what you will do today. Numbers update from live data.</p>
+        </div>
+        <div class="dose">
+          <div class="dose-col">
+            <span class="dose-label">Today, as usual</span>
+            <span class="dose-val" id="doseBefore">--</span>
+            <span class="dose-sub" id="cigBefore"></span>
+          </div>
+          <div class="dose-arrow" aria-hidden="true">→</div>
+          <div class="dose-col after">
+            <span class="dose-label">With your choices</span>
+            <span class="dose-val" id="doseAfter">--</span>
+            <span class="dose-sub" id="cigAfter"></span>
+          </div>
+        </div>
+        <div class="meter" aria-hidden="true"><div class="meter-fill" id="meterFill"></div></div>
+        <p class="cut" id="cutLine"></p>
+
+        <ul class="actions" id="actions">
+          <li><label class="switch"><input type="checkbox" id="a-purifier" data-act="purifier"><span class="knob"></span><span class="a-text"><b>Filter the bedroom overnight</b><small>Purifier or a box fan with a MERV-13 filter, door shut</small></span></label></li>
+          <li><label class="switch"><input type="checkbox" id="a-windows" data-act="windows"><span class="knob"></span><span class="a-text"><b>Windows shut at peak hours</b><small>Air out only in the cleanest hour</small></span></label></li>
+          <li><label class="switch"><input type="checkbox" id="a-mask" data-act="mask"><span class="knob"></span><span class="a-text"><b>Fitted N95 outdoors</b><small>Not cloth or surgical masks</small></span></label></li>
+          <li data-needs="exercise"><label class="switch"><input type="checkbox" id="a-exercise" data-act="exercise"><span class="knob"></span><span class="a-text"><b>Move exercise indoors or to the cleanest hour</b><small>Exercise triples how much air you breathe</small></span></label></li>
+          <li data-needs="commuter"><label class="switch"><input type="checkbox" id="a-commute" data-act="commute"><span class="knob"></span><span class="a-text"><b>Switch commute to</b>
+            <select id="a-commuteTo" aria-label="New commute mode">
+              <option value="metro">Metro / train</option>
+              <option value="bus">Bus</option>
+              <option value="home">Work from home</option>
+              <option value="car">Car (windows up)</option>
+            </select></span></label></li>
+          <li data-needs="burnOrIncense"><label class="switch"><input type="checkbox" id="a-noBurning" data-act="noBurning"><span class="knob"></span><span class="a-text"><b>No burning, no incense indoors</b><small>Electric repellent, layered clothing, compost leaves</small></span></label></li>
+          <li data-needs="biomass"><label class="switch"><input type="checkbox" id="a-cleanCooking" data-act="cleanCooking"><span class="knob"></span><span class="a-text"><b>Cook on LPG or induction</b><small>Removes the biggest indoor smoke source</small></span></label></li>
+        </ul>
+
+        <div class="planet">
+          <div><span class="p-val" id="co2Val">0</span><span class="p-unit">kg CO₂ avoided / week</span></div>
+          <div><span class="p-val" id="pmVal">0</span><span class="p-unit">g PM2.5 not emitted / week</span></div>
+        </div>
+        <details class="method">
+          <summary>How these numbers are worked out</summary>
+          <p>Daily dose = concentration × breathing rate × hours, added up over sleep, time at home, commute, outdoors and exercise. Indoor air in a leaky winter home is taken as about 80% of outdoor (60% with windows shut), a filtered room 70% lower, a fitted N95 60% lower. Commute exposure: car with recirculation 0.6× ambient, metro 0.5×, bus 1.1×, two-wheeler 1.3×. "Cigarettes" uses the Berkeley Earth rule of thumb: 22 µg/m³ of PM2.5 for a day ≈ 1 cigarette. Emissions per passenger-km: car 0.17 kg CO₂, two-wheeler 0.06, bus 0.03, metro 0.02. These are typical values for comparison, not a medical measurement.</p>
+        </details>
+      </section>
+    </div>
+
+    <!-- PLAN -->
+    <section class="panel plan" id="planSection" aria-labelledby="planTitle" hidden>
+      <div class="panel-head">
+        <h2 id="planTitle">Today's plan</h2>
+        <span class="tag" id="planSource"></span>
+      </div>
+      <p class="summary" id="planSummary"></p>
+      <div class="plan-grid">
+        <div class="plan-block routine">
+          <h3>Your day</h3>
+          <ol class="timeline" id="planRoutine"></ol>
+        </div>
+        <div class="plan-side">
+          <div class="plan-block">
+            <h3>Indoor air hacks</h3>
+            <ul class="cards" id="planIndoor"></ul>
+          </div>
+        </div>
+      </div>
+      <div class="plan-grid two">
+        <div class="plan-block">
+          <h3>Lower-emission swaps</h3>
+          <ul class="swaps" id="planSwaps"></ul>
+        </div>
+        <div class="plan-block">
+          <h3>For your household</h3>
+          <ul class="health" id="planHealth"></ul>
+          <p class="community" id="planCommunity"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAT -->
+    <section class="panel chat" aria-labelledby="chatTitle">
+      <div class="panel-head">
+        <h2 id="chatTitle">Ask Saans</h2>
+        <p class="muted">Questions about today's air, your home, your family.</p>
+      </div>
+      <div class="suggest" id="suggest">
+        <button type="button" class="pill">Is it safe for my kids to play outside today?</button>
+        <button type="button" class="pill">Cheapest way to clean the air in one room?</button>
+        <button type="button" class="pill">When should I go for my walk?</button>
+        <button type="button" class="pill">Do houseplants help?</button>
+      </div>
+      <div class="log" id="chatLog" aria-live="polite"></div>
+      <form class="ask" id="chatForm">
+        <label class="sr" for="chatInput">Your question</label>
+        <input id="chatInput" placeholder="Type a question…" maxlength="600" required>
+        <button class="btn primary" type="submit">Ask</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Air data: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CAMS model forecasts; may differ from your nearest monitoring station). Guidance is general information, not medical advice.</p>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
